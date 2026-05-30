@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secure IoT Switch</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background-color: #f3f4f6;
+      margin: 0;
+    }
+
+    h1 {
+      color: #1f2937;
+      margin-bottom: 30px;
+    }
+
+    /* Loading Screen styles */
+    #loadingScreen {
+      font-size: 20px;
+      color: #4b5563;
+    }
+
+    /* Login Form Styles */
+    #loginFormContainer {
+      background-color: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+      width: 90%;
+      max-width: 320px;
+      text-align: center;
+    }
+
+    h2 {
+        margin-top: 0;
+        color: #374151;
+    }
+
+    input {
+      width: 90%;
+      padding: 12px;
+      margin-bottom: 15px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 18px; /* Bigger font for PIN */
+      text-align: center; /* Center PIN */
+      letter-spacing: 3px;
+    }
+
+    #loginBtn {
+      width: 100%;
+      padding: 12px;
+      background-color: #2563eb; /* Blue */
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    #loginBtn:hover {
+      background-color: #1d4ed8;
+    }
+
+    #errorMessage {
+      color: #ef4444; /* Red */
+      margin-bottom: 15px;
+      font-size: 14px;
+      display: none;
+      font-weight: bold;
+    }
+
+    /* Control Panel Styles */
+    #controlPanelContainer {
+      display: none; /* Hidden by default */
+      text-align: center;
+    }
+
+    .switch-btn {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      font-size: 24px;
+      font-weight: bold;
+      color: white;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+      transition: background-color 0.3s, box-shadow 0.3s;
+    }
+
+    .btn-on {
+      background-color: #22c55e;
+      box-shadow: 0 10px 15px -3px rgba(34, 197, 94, 0.5);
+    }
+
+    .btn-off {
+      background-color: #ef4444;
+      box-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.5);
+    }
+
+    .status-text {
+      margin-top: 24px;
+      font-size: 18px;
+      color: #4b5563;
+      font-weight: bold;
+    }
+
+    #logoutBtn {
+      margin-top: 40px;
+      padding: 8px 16px;
+      background-color: #6b7280; /* Gray */
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loadingScreen">Loading...</div>
+
+  <div id="loginFormContainer" style="display: none;">
+    <h2>Access Required</h2>
+    <p id="errorMessage">Invalid Access Code</p>
+    <input type="password" id="accessCode" placeholder="Enter PIN Code" inputmode="numeric" required>
+    <button id="loginBtn">Unlock</button>
+  </div>
+
+  <div id="controlPanelContainer">
+    <h1>Smart Room Switch</h1>
+    <button id="toggleBtn" class="switch-btn btn-off">Loading...</button>
+    <p id="statusText" class="status-text">Status: Connecting...</p>
+    <button id="logoutBtn">Logout</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+    // Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyBI7qiCVuQ-ui-kT-fJ_JjdHDeukFNoI3s",
+      authDomain: "smart-switch-esp32-812c1.firebaseapp.com",
+      databaseURL: "https://smart-switch-esp32-812c1-default-rtdb.firebaseio.com",
+      projectId: "smart-switch-esp32-812c1",
+      storageBucket: "smart-switch-esp32-812c1.firebasestorage.app",
+      messagingSenderId: "451132407906",
+      appId: "1:451132407906:web:0a425b861d63cde734113b"
+    };
+
+    // --------------------------------------------------
+    // SECURITY CONFIGURATION (පසුබිමේ ක්‍රියාත්මක වන තොරතුරු)
+    // --------------------------------------------------
+    // 1. Firebase එකේ තියෙන ඔයාගේ Email එක මෙතනට දාන්න (මේක Website එකේ පෙන්වන්නේ නැහැ)
+    const FIXED_AUTH_EMAIL = "myiot@test.com"; 
+    // --------------------------------------------------
+
+    // Firebase ආරම්භ කිරීම
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    // HTML Elements ලබා ගැනීම
+    const loadingScreen = document.getElementById('loadingScreen');
+    const loginFormContainer = document.getElementById('loginFormContainer');
+    const controlPanelContainer = document.getElementById('controlPanelContainer');
+    const accessCodeInput = document.getElementById('accessCode');
+    const loginBtn = document.getElementById('loginBtn');
+    const errorMessage = document.getElementById('errorMessage');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const statusText = document.getElementById('statusText');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    let currentState = 0;
+    let unsubscribeDatabase = null; // Unsubscribe function to close RTDB connection
+
+    // Authentication තත්වය පරීක්ෂා කිරීම (onAuthStateChanged)
+    onAuthStateChanged(auth, (user) => {
+      loadingScreen.style.display = 'none';
+
+      if (user) {
+        // User ලොග් වෙලා ඉන්නවා නම් -> Control Panel පෙන්වන්න
+        loginFormContainer.style.display = 'none';
+        controlPanelContainer.style.display = 'block';
+        startDatabaseListener(); // Database connection එක ආරම්භ කිරීම
+      } else {
+        // User ලොග් වෙලා නැත්නම් -> Login Form පෙන්වන්න
+        loginFormContainer.style.display = 'block';
+        controlPanelContainer.style.display = 'none';
+        accessCodeInput.focus(); // Auto focus to input
+        
+        // Unsubscribe if connection is open
+        if (unsubscribeDatabase) {
+            unsubscribeDatabase();
+            unsubscribeDatabase = null;
+        }
+      }
+    });
+
+    // Login function (TRICK: Using PIN as Password)
+    loginBtn.addEventListener('click', () => {
+      const pinCode = accessCodeInput.value;
+
+      if(!pinCode) {
+          errorMessage.textContent = 'Please enter PIN';
+          errorMessage.style.display = 'block';
+          return;
+      }
+
+      loginBtn.textContent = 'Unlocking...';
+      loginBtn.disabled = true;
+
+      // පසුබිමේදී (Background) නියමිත Email එක සහ ගහපු PIN එක (Password ලෙස) යැවීම
+      signInWithEmailAndPassword(auth, FIXED_AUTH_EMAIL, pinCode)
+        .then((userCredential) => {
+          // සාර්ථකව Login වුණා.
+          errorMessage.style.display = 'none';
+          accessCodeInput.value = '';
+          loginBtn.textContent = 'Unlock';
+          loginBtn.disabled = false;
+        })
+        .catch((error) => {
+          // Login අසාර්ථකයි (වැරදි PIN)
+          errorMessage.textContent = 'Invalid Access Code';
+          errorMessage.style.display = 'block';
+          accessCodeInput.value = '';
+          accessCodeInput.focus();
+          loginBtn.textContent = 'Unlock';
+          loginBtn.disabled = false;
+          console.error("Login error: ", error.message);
+        });
+    });
+
+    // Enter Key එක එබුවම Login වෙන්න හැදීම
+    accessCodeInput.addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            loginBtn.click();
+        }
+    });
+
+    // Logout function
+    logoutBtn.addEventListener('click', () => {
+      signOut(auth).then(() => {
+        // සාර්ථකව Logout වුණා.
+      });
+    });
+
+    // --------------------------------------------------
+    // Database Logic (Control Panel වැඩ කරන්නේ මෙතනින්)
+    // --------------------------------------------------
+    function startDatabaseListener() {
+        const switchRef = ref(db, 'switch_status');
+        
+        // Firebase එකෙන් switch_status කියවීම
+        unsubscribeDatabase = onValue(switchRef, (snapshot) => {
+            currentState = snapshot.val() || 0;
+            
+            if (currentState === 1) {
+                toggleBtn.textContent = "TURN OFF";
+                toggleBtn.className = "switch-btn btn-on";
+                statusText.textContent = "Status: Device is ON";
+            } else {
+                toggleBtn.textContent = "TURN ON";
+                toggleBtn.className = "switch-btn btn-off";
+                statusText.textContent = "Status: Device is OFF";
+            }
+        });
+    }
+
+    // Button එක click කළ විට අගය මාරු කිරීම
+    toggleBtn.addEventListener('click', () => {
+      if (auth.currentUser) {
+          const newState = currentState === 1 ? 0 : 1;
+          const switchRef = ref(db, 'switch_status');
+          set(switchRef, newState).catch((error) => {
+            console.error("Failed to write to database: ", error);
+            if(error.message.includes('PERMISSION_DENIED')){
+                signOut(auth); // Force log out
+            }
+          });
+      }
+    });
+
+  </script>
+
+</body>
+</html>
