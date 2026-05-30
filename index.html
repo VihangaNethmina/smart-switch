@@ -165,7 +165,7 @@
     // SECURITY CONFIGURATION (පසුබිමේ ක්‍රියාත්මක වන තොරතුරු)
     // --------------------------------------------------
     // 1. Firebase එකේ තියෙන ඔයාගේ Email එක මෙතනට දාන්න (මේක Website එකේ පෙන්වන්නේ නැහැ)
-    const FIXED_AUTH_EMAIL = "myiot@test.com"; 
+    const FIXED_AUTH_EMAIL = "vihanga20051212@gmail.com"; 
     // --------------------------------------------------
 
     // Firebase ආරම්භ කිරීම
@@ -234,13 +234,12 @@
         })
         .catch((error) => {
           // Login අසාර්ථකයි (වැරදි PIN)
-          errorMessage.textContent = 'Invalid Access Code';
+          errorMessage.textContent = 'Error: ' + error.message; 
           errorMessage.style.display = 'block';
           accessCodeInput.value = '';
           accessCodeInput.focus();
           loginBtn.textContent = 'Unlock';
           loginBtn.disabled = false;
-          console.error("Login error: ", error.message);
         });
     });
 
